@@ -24,13 +24,9 @@
                 </a>
             </div>
 
-            <div class="mb-7 text-center">
-                <h1 class="text-2xl font-bold tracking-tight text-brand-950">Masuk</h1>
-            </div>
-
             <x-alert />
 
-            <form method="POST" action="{{ route('login') }}" class="mt-5 space-y-4" x-data="{ tampilkanSandi: false, memuat: false }" @submit="memuat = true">
+            <form method="POST" action="{{ route('login') }}" class="mt-2 grid grid-cols-1 gap-4" x-data="{ tampilkanSandi: false, memuat: false }" @submit="memuat = true">
                 @csrf
                 <x-form.input name="email" label="Email" type="email" required autofocus placeholder="nama@sekolah.test" />
 
