@@ -12,9 +12,9 @@
 </head>
 <body class="min-h-screen bg-brand-50 font-sans text-slate-700 antialiased">
 
-<main class="relative flex min-h-screen items-center justify-center overflow-hidden bg-slate-50 px-5 py-10 sm:px-10">
-    <div class="pointer-events-none absolute -left-32 -top-32 size-96 rounded-full bg-brand-100/70 blur-3xl"></div>
-    <div class="pointer-events-none absolute -bottom-40 -right-32 size-96 rounded-full bg-accent-100/50 blur-3xl"></div>
+<main class="relative flex min-h-screen items-center justify-center overflow-hidden bg-brand-950 bg-cover bg-center px-5 py-10 sm:px-10"
+      style="background-image: linear-gradient(120deg, rgb(11 34 61 / 48%), rgb(11 34 61 / 38%)), url('{{ asset('backgraund login.jpg') }}');">
+    <div class="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-transparent via-accent-400 to-transparent"></div>
     <section class="relative w-full max-w-md rounded-3xl bg-white p-6 shadow-xl ring-1 ring-slate-200/80 sm:p-8">
         <div class="mx-auto w-full">
             <div class="mb-7 flex items-center justify-center">
