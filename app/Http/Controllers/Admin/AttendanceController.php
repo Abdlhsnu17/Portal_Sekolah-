@@ -234,6 +234,26 @@ class AttendanceController extends Controller
         return back()->with('success', 'Jatah cuti tahunan berhasil diperbarui.');
     }
 
+    public function leaveBalances(Request $request)
+    {
+        $year = $request->integer('year', now()->year);
+        abort_if($year < 2000 || $year > 2100, 422);
+
+        $balances = LeaveBalance::query()->where('year', $year)->get()
+            ->keyBy(fn (LeaveBalance $balance) => ($balance->teacher_id ? 'teacher:' : 'staff:').($balance->teacher_id ?: $balance->staff_member_id));
+        $used = Attendance::query()->where('request_type', 'cuti')->where('approval_status', 'approved')->where('leave_year', $year)
+            ->selectRaw('teacher_id, staff_member_id, count(*) as total')->groupBy('teacher_id', 'staff_member_id')->get()
+            ->keyBy(fn ($row) => ($row->teacher_id ? 'teacher:' : 'staff:').($row->teacher_id ?: $row->staff_member_id));
+
+        return view('admin.attendances.leave-balances', [
+            'year' => $year,
+            'balances' => $balances,
+            'used' => $used,
+            'teachers' => Teacher::where('status', 'aktif')->orderBy('nama')->get(),
+            'staff' => StaffMember::where('status', 'aktif')->orderBy('nama')->get(),
+        ]);
+    }
+
     private function validated(Request $request, ?Attendance $attendance = null): array
     {
         $data = $request->validate([

@@ -246,6 +246,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'aktif', 'mfa', 'int
     Route::put('attendances/{attendance}/face-review', [Admin\AttendanceController::class, 'reviewFace'])->name('attendances.face-review')->middleware('admin');
     Route::put('attendances/{attendance}/request-review', [Admin\AttendanceController::class, 'reviewRequest'])->name('attendances.request-review')->middleware('admin');
     Route::put('attendances/leave-balance', [Admin\AttendanceController::class, 'updateLeaveBalance'])->name('attendances.leave-balance')->middleware('admin');
+    Route::get('attendances/leave-balances', [Admin\AttendanceController::class, 'leaveBalances'])->name('attendances.leave-balances')->middleware('admin');
     Route::get('attendances/{attendance}/request-evidence', [Admin\AttendanceController::class, 'requestEvidence'])->name('attendances.request-evidence')->middleware('admin');
     Route::resource('attendances', Admin\AttendanceController::class)->except('show')->middleware('admin');
 
