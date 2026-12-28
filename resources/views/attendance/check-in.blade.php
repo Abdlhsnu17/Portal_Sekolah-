@@ -15,7 +15,7 @@
                 @foreach ([
                     ['id' => 'absen', 'label' => 'Absensi', 'desc' => 'Kehadiran hari ini'],
                     ['id' => 'riwayat', 'label' => 'Riwayat', 'desc' => 'Rekap absensi bulanan'],
-                    ['id' => 'pengajuan', 'label' => 'Pengajuan', 'desc' => 'Izin, sakit, atau dinas'],
+                    ['id' => 'pengajuan', 'label' => 'Pengajuan', 'desc' => 'Cuti, izin, sakit, atau dinas'],
                 ] as $tabItem)
                     <button type="button" role="tab" @click="select('{{ $tabItem['id'] }}')" :aria-selected="tab === '{{ $tabItem['id'] }}'"
                             :class="tab === '{{ $tabItem['id'] }}' ? 'border-brand-200 bg-white text-brand-950 shadow-card' : 'border-transparent text-slate-600 hover:bg-white/70 hover:text-brand-900'"
@@ -248,19 +248,39 @@
         <section x-show="tab === 'pengajuan'" x-cloak x-init="$nextTick(() => $el.removeAttribute('x-cloak'))" x-transition.opacity role="tabpanel" class="rounded-2xl border border-slate-200 bg-white p-6 shadow-card">
             <div class="border-b border-slate-100 pb-4">
                 <p class="eyebrow text-slate-400">{{ $type === 'teacher' ? 'Guru' : 'Tenaga Kependidikan' }}</p>
-                <h2 class="mt-1 text-xl font-bold text-brand-950">Ajukan Izin, Sakit, atau Dinas</h2>
-                <p class="mt-1 text-sm text-slate-600">Pengajuan untuk hari ini atau tanggal mendatang akan ditinjau admin. Status Alpa hanya dicatat admin.</p>
+                <h2 class="mt-1 text-xl font-bold text-brand-950">Ajukan Cuti, Izin, Sakit, atau Dinas</h2>
+                <p class="mt-1 text-sm text-slate-600">Cuti tahunan dihitung per hari kerja. Saldo berkurang otomatis setelah pengajuan disetujui; izin, sakit, dan dinas tidak memakai kuota cuti.</p>
+                <div class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3" aria-label="Ringkasan cuti tahunan {{ $leaveYear }}">
+                    <div class="rounded-xl border border-brand-100 bg-brand-50 px-4 py-3">
+                        <p class="text-xs font-semibold uppercase tracking-wide text-brand-700">Jatah {{ $leaveYear }}</p>
+                        <p class="mt-1 text-xl font-bold text-brand-950">{{ $leaveBalance->entitlement_days }} <span class="text-sm font-semibold">hari</span></p>
+                    </div>
+                    <div class="rounded-xl border border-slate-200 bg-white px-4 py-3">
+                        <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Terpakai</p>
+                        <p class="mt-1 text-xl font-bold text-slate-900">{{ $leaveUsed }} <span class="text-sm font-semibold">hari</span></p>
+                    </div>
+                    <div class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3">
+                        <p class="text-xs font-semibold uppercase tracking-wide text-emerald-700">Sisa</p>
+                        <p class="mt-1 text-xl font-bold text-emerald-900">{{ max(0, $leaveBalance->entitlement_days - $leaveUsed) }} <span class="text-sm font-semibold">hari</span></p>
+                    </div>
+                </div>
             </div>
             <form method="POST" action="{{ route('attendance.request') }}" enctype="multipart/form-data" class="mt-5 grid gap-4 sm:grid-cols-2">
                 @csrf
                 <div>
-                    <label for="request_date" class="block text-sm font-semibold text-slate-700">Tanggal</label>
-                    <input id="request_date" name="tanggal" type="date" required min="{{ now()->toDateString() }}" value="{{ old('tanggal', $attendance ? now()->addDay()->toDateString() : now()->toDateString()) }}" class="mt-1 block w-full rounded-lg border-slate-200 text-sm focus:border-brand-500 focus:ring-brand-500">
-                    @error('tanggal')<p class="mt-1 text-xs font-medium text-rose-600">{{ $message }}</p>@enderror
+                    <label for="request_start" class="block text-sm font-semibold text-slate-700">Tanggal mulai</label>
+                    <input id="request_start" name="tanggal_mulai" type="date" required min="{{ now()->toDateString() }}" value="{{ old('tanggal_mulai', $attendance ? now()->addDay()->toDateString() : now()->toDateString()) }}" class="mt-1 block w-full rounded-lg border-slate-200 text-sm focus:border-brand-500 focus:ring-brand-500">
+                    @error('tanggal_mulai')<p class="mt-1 text-xs font-medium text-rose-600">{{ $message }}</p>@enderror
+                </div>
+                <div>
+                    <label for="request_end" class="block text-sm font-semibold text-slate-700">Tanggal selesai</label>
+                    <input id="request_end" name="tanggal_selesai" type="date" required min="{{ now()->toDateString() }}" value="{{ old('tanggal_selesai', old('tanggal_mulai', $attendance ? now()->addDay()->toDateString() : now()->toDateString())) }}" class="mt-1 block w-full rounded-lg border-slate-200 text-sm focus:border-brand-500 focus:ring-brand-500">
+                    @error('tanggal_selesai')<p class="mt-1 text-xs font-medium text-rose-600">{{ $message }}</p>@enderror
                 </div>
                 <div>
                     <label for="request_status" class="block text-sm font-semibold text-slate-700">Jenis pengajuan</label>
                     <select id="request_status" name="status" required class="mt-1 block w-full rounded-lg border-slate-200 text-sm focus:border-brand-500 focus:ring-brand-500">
+                        <option value="cuti" @selected(old('status') === 'cuti')>Cuti tahunan</option>
                         <option value="izin" @selected(old('status') === 'izin')>Izin</option>
                         <option value="sakit" @selected(old('status') === 'sakit')>Sakit</option>
                         <option value="dinas" @selected(old('status') === 'dinas')>Dinas</option>
@@ -278,6 +298,7 @@
                     <p class="mt-1 text-xs text-slate-500">Bukti disimpan privat dan hanya dapat diakses administrator.</p>
                     @error('bukti')<p class="mt-1 text-xs font-medium text-rose-600">{{ $message }}</p>@enderror
                 </div>
+                <p class="sm:col-span-2 text-xs text-slate-500">Cuti tahunan menghitung Senin–Jumat. Pengajuan yang menunggu persetujuan juga diperhitungkan agar totalnya tidak melebihi jatah.</p>
                 <button class="admin-primary sm:col-span-2 sm:justify-self-start">Kirim pengajuan</button>
             </form>
         </section>

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Attendance;
+use App\Models\LeaveBalance;
 use App\Support\SecurityAudit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -42,7 +43,14 @@ class AttendanceCheckInController extends Controller
             return ['date' => $date, 'attendance' => $records->get($date->toDateString())];
         })->reverse()->values();
 
-        return view('attendance.check-in', compact('type', 'person', 'attendance', 'start', 'days', 'upcomingRequests'));
+        $leaveYear = (int) now()->year;
+        $balanceKey = $type === 'teacher' ? ['teacher_id' => $person->id] : ['staff_member_id' => $person->id];
+        $leaveBalance = LeaveBalance::firstOrCreate($balanceKey + ['year' => $leaveYear], ['entitlement_days' => 12]);
+        $foreignKey = $type === 'teacher' ? 'teacher_id' : 'staff_member_id';
+        $leaveUsed = Attendance::query()->where($foreignKey, $person->id)
+            ->where('request_type', 'cuti')->where('approval_status', 'approved')->where('leave_year', $leaveYear)
+            ->count();
+        return view('attendance.check-in', compact('type', 'person', 'attendance', 'start', 'days', 'upcomingRequests', 'leaveBalance', 'leaveUsed', 'leaveYear'));
     }
 
     public function history(Request $request)
@@ -262,8 +270,9 @@ class AttendanceCheckInController extends Controller
     {
         [$type, $person] = $this->personFor($request);
         $data = $request->validate([
-            'tanggal' => ['required', 'date_format:Y-m-d', 'after_or_equal:today'],
-            'status' => ['required', 'in:izin,sakit,dinas'],
+            'tanggal_mulai' => ['required', 'date_format:Y-m-d', 'after_or_equal:today'],
+            'tanggal_selesai' => ['required', 'date_format:Y-m-d', 'after_or_equal:tanggal_mulai'],
+            'status' => ['required', 'in:cuti,izin,sakit,dinas'],
             'catatan' => ['required', 'string', 'min:5', 'max:1000'],
             'bukti' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:5120'],
         ], [
@@ -273,41 +282,52 @@ class AttendanceCheckInController extends Controller
         ]);
 
         $foreignKey = $type === 'teacher' ? 'teacher_id' : 'staff_member_id';
-        $existing = Attendance::query()->where($foreignKey, $person->id)->whereDate('tanggal', $data['tanggal'])->first();
-        if ($existing && $existing->approval_status !== 'rejected') {
-            throw ValidationException::withMessages(['tanggal' => 'Sudah ada catatan absensi atau pengajuan untuk tanggal tersebut.']);
+        $dates = collect();
+        $cursor = Carbon::parse($data['tanggal_mulai']);
+        $end = Carbon::parse($data['tanggal_selesai']);
+        while ($cursor->lte($end)) {
+            if ($cursor->isWeekday()) $dates->push($cursor->toDateString());
+            $cursor->addDay();
+        }
+        if ($dates->isEmpty()) throw ValidationException::withMessages(['tanggal_mulai' => 'Rentang cuti harus mencakup minimal satu hari kerja.']);
+        if ($data['status'] === 'cuti' && $dates->contains(fn ($date) => (int) substr($date, 0, 4) !== (int) substr($data['tanggal_mulai'], 0, 4))) {
+            throw ValidationException::withMessages(['tanggal_selesai' => 'Pengajuan cuti harus berada dalam satu tahun kalender.']);
+        }
+        $existing = Attendance::query()->where($foreignKey, $person->id)->whereIn('tanggal', $dates)->get();
+        if ($existing->contains(fn (Attendance $item) => $item->approval_status !== 'rejected')) {
+            throw ValidationException::withMessages(['tanggal_mulai' => 'Ada tanggal yang sudah memiliki catatan absensi atau pengajuan.']);
+        }
+        $year = (int) substr($data['tanggal_mulai'], 0, 4);
+        $balanceKey = $type === 'teacher' ? ['teacher_id' => $person->id] : ['staff_member_id' => $person->id];
+        $balance = LeaveBalance::firstOrCreate($balanceKey + ['year' => $year], ['entitlement_days' => 12]);
+        $used = Attendance::query()->where($foreignKey, $person->id)->where('request_type', 'cuti')->where('approval_status', 'approved')->where('leave_year', $year)->count();
+        $pending = Attendance::query()->where($foreignKey, $person->id)->where('request_type', 'cuti')->where('approval_status', 'pending')->where('leave_year', $year)->count();
+        if ($data['status'] === 'cuti' && $used + $pending + $dates->count() > $balance->entitlement_days) {
+            throw ValidationException::withMessages(['status' => 'Sisa cuti tidak cukup untuk rentang tanggal tersebut.']);
         }
 
         $path = $data['bukti']?->store('attendance-requests/'.now()->format('Y/m'), 'local');
+        $group = (string) Str::uuid();
         try {
-            DB::transaction(function () use ($person, $foreignKey, $data, $path, $request, $existing) {
+            DB::transaction(function () use ($person, $foreignKey, $data, $path, $request, $dates, $existing, $group, $year, $balanceKey) {
                 $person->newQuery()->whereKey($person->id)->lockForUpdate()->firstOrFail();
-                $current = Attendance::query()->where($foreignKey, $person->id)->whereDate('tanggal', $data['tanggal'])->lockForUpdate()->first();
-                if ($current && $current->approval_status !== 'rejected') {
-                    throw ValidationException::withMessages(['tanggal' => 'Sudah ada catatan absensi atau pengajuan untuk tanggal tersebut.']);
+                $currentItems = Attendance::query()->where($foreignKey, $person->id)->whereIn('tanggal', $dates)->lockForUpdate()->get();
+                if ($currentItems->contains(fn (Attendance $item) => $item->approval_status !== 'rejected')) {
+                    throw ValidationException::withMessages(['tanggal_mulai' => 'Ada tanggal yang sudah memiliki catatan absensi atau pengajuan.']);
                 }
-
-                $attributes = [
-                    'status' => $data['status'],
-                    'approval_status' => 'pending',
-                    'approval_note' => null,
-                    'request_evidence_path' => $path,
-                    'requested_by' => $request->user()->id,
-                    'request_reviewed_by' => null,
-                    'request_reviewed_at' => null,
-                    'jam_masuk' => null,
-                    'jam_keluar' => null,
-                    'catatan' => $data['catatan'],
-                    'recorded_by' => $request->user()->id,
-                ];
-
-                if ($current) {
-                    $current->update($attributes);
-                } else {
-                    $attributes[$foreignKey] = $person->id;
-                    $attributes['tanggal'] = $data['tanggal'];
-                    Attendance::create($attributes);
+                if ($data['status'] === 'cuti') {
+                    $balance = LeaveBalance::where($balanceKey)->where('year', $year)->lockForUpdate()->firstOrFail();
+                    $used = Attendance::query()->where($foreignKey, $person->id)->where('request_type', 'cuti')->where('approval_status', 'approved')->where('leave_year', $year)->count();
+                    $pending = Attendance::query()->where($foreignKey, $person->id)->where('request_type', 'cuti')->where('approval_status', 'pending')->where('leave_year', $year)->count();
+                    if ($used + $pending + $dates->count() > $balance->entitlement_days) throw ValidationException::withMessages(['status' => 'Sisa cuti tidak cukup untuk rentang tanggal tersebut.']);
                 }
+                foreach ($dates as $date) {
+                    $item = $currentItems->first(fn (Attendance $attendance) => $attendance->tanggal->toDateString() === $date);
+                    $attributes = ['status' => $data['status'] === 'cuti' ? 'izin' : $data['status'], 'request_type' => $data['status'], 'request_group' => $group, 'leave_year' => $data['status'] === 'cuti' ? $year : null, 'approval_status' => 'pending', 'approval_note' => null, 'request_evidence_path' => $path, 'requested_by' => $request->user()->id, 'request_reviewed_by' => null, 'request_reviewed_at' => null, 'jam_masuk' => null, 'jam_keluar' => null, 'catatan' => $data['catatan'], 'recorded_by' => $request->user()->id];
+                    if ($item) $item->update($attributes);
+                    else Attendance::create($attributes + [$foreignKey => $person->id, 'tanggal' => $date]);
+                }
+                $currentItems->reject(fn (Attendance $item) => $dates->contains($item->tanggal->toDateString()))->each(fn (Attendance $item) => $item->delete());
             });
         } catch (\Throwable $exception) {
             if ($path) {
@@ -316,8 +336,8 @@ class AttendanceCheckInController extends Controller
             throw $exception;
         }
 
-        if ($existing?->request_evidence_path && $existing->request_evidence_path !== $path) {
-            Storage::disk('local')->delete($existing->request_evidence_path);
+        foreach ($existing->pluck('request_evidence_path')->unique()->filter() as $oldEvidence) {
+            if ($oldEvidence !== $path) Storage::disk('local')->delete($oldEvidence);
         }
 
         return redirect()->to(route('attendance.check-in').'#pengajuan')->with('success', 'Pengajuan absensi terkirim dan menunggu persetujuan admin.');

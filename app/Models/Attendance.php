@@ -14,6 +14,7 @@ class Attendance extends Model
         'status', 'catatan', 'face_photo_path', 'face_checkout_photo_path', 'face_review_status',
         'face_review_note', 'face_reviewed_at', 'face_reviewed_by', 'recorded_by',
         'approval_status', 'approval_note', 'request_evidence_path', 'requested_by', 'request_reviewed_by', 'request_reviewed_at',
+        'request_type', 'request_group', 'leave_year',
     ];
 
     protected $casts = [

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Attendance;
+use App\Models\LeaveBalance;
 use App\Models\StaffMember;
 use App\Models\Teacher;
 use Illuminate\Database\Eloquent\Builder;
@@ -23,17 +24,33 @@ class AttendanceController extends Controller
 
         $summary = (clone $query)->where('approval_status', 'approved')
             ->selectRaw('status, count(*) as total')->groupBy('status')->pluck('total', 'status');
+        $leaveYear = (int) $request->input('leave_year', now()->year);
+        $leaveBalances = LeaveBalance::query()->where('year', $leaveYear)->get()->keyBy(fn (LeaveBalance $balance) => ($balance->teacher_id ? 'teacher:' : 'staff:').($balance->teacher_id ?: $balance->staff_member_id));
+        $leaveUsed = Attendance::query()->where('request_type', 'cuti')->where('approval_status', 'approved')->where('leave_year', $leaveYear)
+            ->selectRaw('teacher_id, staff_member_id, count(*) as total')->groupBy('teacher_id', 'staff_member_id')->get()
+            ->keyBy(fn ($row) => ($row->teacher_id ? 'teacher:' : 'staff:').($row->teacher_id ?: $row->staff_member_id));
 
         return view('admin.attendances.index', [
             'items' => $query->orderByDesc('tanggal')->orderByDesc('jam_masuk')->paginate(15)->withQueryString(),
             'requestQueue' => Attendance::with(['teacher', 'staffMember'])
                 ->where('approval_status', 'pending')
-                ->whereIn('status', ['izin', 'sakit', 'dinas'])
+                ->whereNotNull('requested_by')
+                ->where(function (Builder $builder) {
+                    $builder->whereIn('request_type', ['cuti', 'izin', 'sakit', 'dinas'])
+                        ->orWhere(function (Builder $legacy) {
+                            $legacy->whereNull('request_type')->whereIn('status', ['izin', 'sakit', 'dinas']);
+                        });
+                })
                 ->orderBy('tanggal')->get(),
             'summary' => $summary,
             'statuses' => Attendance::STATUSES,
             'dateFrom' => $from,
             'dateTo' => $to,
+            'leaveYear' => $leaveYear,
+            'leaveBalances' => $leaveBalances,
+            'leaveUsed' => $leaveUsed,
+            'teachers' => Teacher::where('status', 'aktif')->orderBy('nama')->get(),
+            'staff' => StaffMember::where('status', 'aktif')->orderBy('nama')->get(),
         ]);
     }
 
@@ -160,21 +177,61 @@ class AttendanceController extends Controller
     public function reviewRequest(Request $request, Attendance $attendance)
     {
         abort_unless($attendance->approval_status === 'pending', 422, 'Pengajuan ini sudah ditinjau.');
-        abort_unless(in_array($attendance->status, ['izin', 'sakit', 'dinas'], true), 422, 'Catatan ini bukan pengajuan pegawai.');
+        abort_unless(in_array($attendance->request_type ?? $attendance->status, ['cuti', 'izin', 'sakit', 'dinas'], true), 422, 'Catatan ini bukan pengajuan pegawai.');
 
         $data = $request->validate([
             'decision' => ['required', Rule::in(['approved', 'rejected'])],
             'approval_note' => [Rule::requiredIf($request->input('decision') === 'rejected'), 'nullable', 'string', 'max:500'],
         ], ['approval_note.required' => 'Tuliskan alasan jika pengajuan ditolak.']);
 
-        $attendance->update([
-            'approval_status' => $data['decision'],
-            'approval_note' => $data['approval_note'] ?? null,
-            'request_reviewed_by' => $request->user()->id,
-            'request_reviewed_at' => now(),
-        ]);
+        \Illuminate\Support\Facades\DB::transaction(function () use ($attendance, $data, $request) {
+            if (! $attendance->request_group) {
+                $attendance->update([
+                    'approval_status' => $data['decision'], 'approval_note' => $data['approval_note'] ?? null,
+                    'request_reviewed_by' => $request->user()->id, 'request_reviewed_at' => now(),
+                ]);
+                return;
+            }
+            $groupItems = Attendance::where('request_group', $attendance->request_group)->lockForUpdate()->get();
+            if ($attendance->request_type === 'cuti' && $data['decision'] === 'approved') {
+                $balanceQuery = LeaveBalance::where('year', $attendance->leave_year);
+                $attendance->teacher_id ? $balanceQuery->where('teacher_id', $attendance->teacher_id) : $balanceQuery->where('staff_member_id', $attendance->staff_member_id);
+                $balance = $balanceQuery->lockForUpdate()->firstOrFail();
+                $used = Attendance::where($attendance->teacher_id ? 'teacher_id' : 'staff_member_id', $attendance->teacher_id ?: $attendance->staff_member_id)
+                    ->where('request_type', 'cuti')->where('approval_status', 'approved')->where('leave_year', $attendance->leave_year)->count();
+                $pendingOther = Attendance::where($attendance->teacher_id ? 'teacher_id' : 'staff_member_id', $attendance->teacher_id ?: $attendance->staff_member_id)
+                    ->where('request_type', 'cuti')->where('approval_status', 'pending')->where('leave_year', $attendance->leave_year)->where('request_group', '!=', $attendance->request_group)->count();
+                $groupDays = $groupItems->count();
+                if ($used + $pendingOther + $groupDays > $balance->entitlement_days) {
+                    throw ValidationException::withMessages(['decision' => 'Sisa cuti tidak cukup untuk menyetujui pengajuan ini.']);
+                }
+            }
+            Attendance::where('request_group', $attendance->request_group)->update([
+                'approval_status' => $data['decision'], 'approval_note' => $data['approval_note'] ?? null,
+                'request_reviewed_by' => $request->user()->id, 'request_reviewed_at' => now(),
+            ]);
+        });
 
         return back()->with('success', $data['decision'] === 'approved' ? 'Pengajuan absensi disetujui.' : 'Pengajuan absensi ditolak.');
+    }
+
+    public function updateLeaveBalance(Request $request)
+    {
+        $data = $request->validate([
+            'person' => ['required', 'regex:/^(teacher|staff):[1-9][0-9]*$/'],
+            'year' => ['required', 'integer', 'between:2000,2100'],
+            'entitlement_days' => ['required', 'integer', 'between:0,366'],
+        ]);
+        [$type, $id] = explode(':', $data['person']);
+        $model = $type === 'teacher' ? Teacher::find($id) : StaffMember::find($id);
+        abort_unless($model, 404);
+        $key = $type === 'teacher' ? ['teacher_id' => $model->id] : ['staff_member_id' => $model->id];
+        $used = Attendance::query()->where($type === 'teacher' ? 'teacher_id' : 'staff_member_id', $model->id)->where('request_type', 'cuti')->where('approval_status', 'approved')->where('leave_year', $data['year'])->count();
+        if ($data['entitlement_days'] < $used) {
+            throw ValidationException::withMessages(['entitlement_days' => "Jatah tidak dapat kurang dari {$used} hari yang sudah terpakai."]);
+        }
+        LeaveBalance::updateOrCreate($key + ['year' => $data['year']], ['entitlement_days' => $data['entitlement_days']]);
+        return back()->with('success', 'Jatah cuti tahunan berhasil diperbarui.');
     }
 
     private function validated(Request $request, ?Attendance $attendance = null): array

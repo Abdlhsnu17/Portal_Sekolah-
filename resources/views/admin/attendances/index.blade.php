@@ -22,7 +22,7 @@
                 @foreach ($requestQueue as $requestItem)
                     <div class="flex flex-wrap items-center justify-between gap-4 p-4">
                         <div class="min-w-48 flex-1">
-                            <p class="font-semibold text-brand-950">{{ $requestItem->person_name }} · {{ ucfirst($requestItem->status) }} · {{ $requestItem->tanggal->translatedFormat('d F Y') }}</p>
+                            <p class="font-semibold text-brand-950">{{ $requestItem->person_name }} · {{ ucfirst($requestItem->request_type ?: $requestItem->status) }} · {{ $requestItem->tanggal->translatedFormat('d F Y') }} @if($requestItem->request_type === 'cuti' && $requestItem->request_group) <span class="text-xs font-normal text-slate-500">({{ \App\Models\Attendance::where('request_group', $requestItem->request_group)->count() }} hari kerja)</span> @endif</p>
                             <p class="mt-1 text-sm text-slate-600">{{ $requestItem->catatan }}</p>
                             @if ($requestItem->request_evidence_path)
                                 <a href="{{ route('admin.attendances.request-evidence', $requestItem) }}" target="_blank" rel="noopener" class="mt-1 inline-block text-xs font-semibold text-sky-700">Lihat bukti pendukung</a>
@@ -39,6 +39,28 @@
             </div>
         </section>
     @endif
+
+    <section class="mt-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-card">
+        <div class="flex flex-wrap items-end justify-between gap-3">
+            <div><h2 class="font-bold text-brand-950">Jatah cuti tahunan</h2><p class="mt-1 text-xs text-slate-500">Default 12 hari; admin dapat menyesuaikannya per pegawai. Saldo terpakai dihitung dari pengajuan disetujui.</p></div>
+            <form method="GET" class="flex items-end gap-2"><label class="text-xs font-semibold text-slate-600">Tahun<input type="number" name="leave_year" value="{{ $leaveYear }}" min="2000" max="2100" class="mt-1 block w-28 rounded-lg border-slate-200 text-sm"></label><button class="rounded-lg border border-slate-200 px-3 py-2 text-xs font-bold text-brand-700">Lihat</button></form>
+        </div>
+        <div class="mt-4 grid gap-3 md:grid-cols-2">
+            @foreach (['teacher' => $teachers ?? collect(), 'staff' => $staff ?? collect()] as $type => $people)
+                @foreach ($people as $person)
+                    @php($key = $type.':'.$person->id)
+                    @php($balance = $leaveBalances->get($key))
+                    @php($used = (int) ($leaveUsed->get($key)?->total ?? 0))
+                    <form method="POST" action="{{ route('admin.attendances.leave-balance') }}" class="flex flex-wrap items-end gap-2 rounded-xl border border-slate-100 p-3">
+                        @csrf @method('PUT')<input type="hidden" name="person" value="{{ $key }}"><input type="hidden" name="year" value="{{ $leaveYear }}">
+                        <div class="min-w-36 flex-1"><p class="text-sm font-semibold text-brand-950">{{ $person->nama }}</p><p class="text-xs text-slate-500">{{ $type === 'teacher' ? 'Guru' : 'Staf' }} · Terpakai {{ $used }} hari</p></div>
+                        <label class="text-xs font-semibold text-slate-600">Jatah (hari)<input name="entitlement_days" type="number" min="0" max="366" value="{{ $balance?->entitlement_days ?? 12 }}" class="mt-1 block w-24 rounded-lg border-slate-200 text-sm"></label>
+                        <button class="rounded-lg bg-brand-700 px-3 py-2 text-xs font-bold text-white">Simpan</button>
+                    </form>
+                @endforeach
+            @endforeach
+        </div>
+    </section>
 
     <div class="grid gap-3 sm:grid-cols-3 lg:grid-cols-6">
         @foreach (['hadir' => 'emerald', 'izin' => 'sky', 'sakit' => 'amber', 'alpa' => 'rose', 'dinas' => 'violet'] as $status => $tone)
