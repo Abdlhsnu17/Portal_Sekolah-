@@ -27,7 +27,6 @@ class AuthController extends Controller
 
         return view('auth.login', [
             'profil' => SchoolProfile::current(),
-            'captchaRequired' => $this->captchaRequired($request),
             'captchaQuestion' => $request->session()->get('login_captcha_question'),
         ]);
     }
@@ -39,12 +38,10 @@ class AuthController extends Controller
             'password' => ['required', 'string'],
         ]);
 
-        if ($this->captchaRequired($request)) {
-            $request->validate(['captcha' => ['required']]);
-            if (! hash_equals((string) $request->session()->get('login_captcha_answer'), (string) $request->input('captcha'))) {
-                $this->refreshCaptcha($request);
-                throw ValidationException::withMessages(['captcha' => 'Jawaban verifikasi tidak tepat.']);
-            }
+        $request->validate(['captcha' => ['required']]);
+        if (! hash_equals((string) $request->session()->get('login_captcha_answer'), (string) $request->input('captcha'))) {
+            $this->refreshCaptcha($request);
+            throw ValidationException::withMessages(['captcha' => 'Jawaban verifikasi tidak tepat.']);
         }
 
         try {
@@ -75,7 +72,7 @@ class AuthController extends Controller
         }
 
         RateLimiter::clear($this->failureKey($request));
-        $request->session()->forget(['login_captcha_answer', 'login_captcha_question', 'login_captcha_required']);
+        $request->session()->forget(['login_captcha_answer', 'login_captcha_question']);
         if (config('security.mfa_enabled') && $user->hasTwoFactorAuthentication()) {
             $request->session()->put(['mfa_login_user' => $user->id, 'mfa_login_remember' => $request->boolean('remember') && ! $user->isAdmin()]);
 
@@ -173,22 +170,10 @@ class AuthController extends Controller
         return 'login-fail:'.hash('sha256', strtolower((string) $request->input('email')).'|'.$request->ip());
     }
 
-    private function captchaRequired(Request $request): bool
-    {
-        if (filled($request->input('email'))) {
-            return RateLimiter::attempts($this->failureKey($request)) >= 5;
-        }
-
-        return (bool) $request->session()->get('login_captcha_required', false);
-    }
-
     private function ensureCaptcha(Request $request): void
     {
-        if ($this->captchaRequired($request)) {
-            $request->session()->put('login_captcha_required', true);
-            if (! $request->session()->has('login_captcha_answer')) {
-                $this->refreshCaptcha($request);
-            }
+        if (! $request->session()->has('login_captcha_answer')) {
+            $this->refreshCaptcha($request);
         }
     }
 

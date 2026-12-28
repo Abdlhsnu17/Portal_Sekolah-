@@ -75,9 +75,10 @@ class RoleAccessTest extends TestCase
     {
         $staff = User::factory()->create(['role' => 'staf']);
 
-        $this->post(route('login'), [
+        $this->withSession(['login_captcha_answer' => '7'])->post(route('login'), [
             'email' => $staff->email,
             'password' => 'password',
+            'captcha' => '7',
         ])->assertRedirect(route('staff.dashboard'));
     }
 
