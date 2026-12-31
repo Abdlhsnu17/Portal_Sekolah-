@@ -81,8 +81,8 @@ class AppServiceProvider extends ServiceProvider
         // banyak akun harus sama tertahannya dengan menebak banyak kata sandi
         // pada satu akun.
         RateLimiter::for('login', fn (Request $request) => [
-            Limit::perMinute(5)->by(Str::lower((string) $request->input('email')).'|'.$request->ip()),
-            Limit::perMinute(20)->by((string) $request->ip()),
+            Limit::perMinutes(15, 5)->by(Str::lower((string) $request->input('email')).'|'.$request->ip()),
+            Limit::perMinutes(15, 20)->by((string) $request->ip()),
         ]);
 
         RateLimiter::for('pendaftaran', fn (Request $request) => Limit::perHour(5)->by((string) $request->ip()));

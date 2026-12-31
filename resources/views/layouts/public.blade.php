@@ -6,12 +6,13 @@
     <title>@yield('title', 'Beranda') — {{ $profil->nama ?? 'Portal Sekolah' }}</title>
     <meta name="description" content="@yield('description', 'Portal informasi resmi ' . ($profil->nama ?? 'sekolah') . '.')">
     <meta name="theme-color" content="#163a5f">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
     <link rel="icon" href="{{ asset('favicon.svg') }}" type="image/svg+xml">
     <link rel="preconnect" href="https://fonts.bunny.net" crossorigin>
     <link rel="stylesheet" href="https://fonts.bunny.net/css?family=inter:400,500,600,700|plus-jakarta-sans:600,700,800&display=swap">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
-<body class="min-h-screen bg-white font-sans text-slate-700 antialiased">
+<body data-session-guard="{{ auth()->check() ? 'true' : 'false' }}" data-keepalive-url="{{ route('session.keepalive') }}" data-login-url="{{ route('login') }}" class="min-h-screen bg-white font-sans text-slate-700 antialiased">
 
 <a href="#konten-utama" class="skip-link">Lewati ke konten utama</a>
 

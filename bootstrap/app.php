@@ -4,6 +4,7 @@ use App\Http\Middleware\EnsureAdminHasMfa;
 use App\Http\Middleware\EnsurePendaftarTerverifikasi;
 use App\Http\Middleware\EnsureUserIsActive;
 use App\Http\Middleware\EnsureUserIsAdmin;
+use App\Http\Middleware\EnforceSessionLimits;
 use App\Http\Middleware\EnsureInternalUser;
 use App\Http\Middleware\SecurityHeaders;
 use Illuminate\Foundation\Application;
@@ -20,6 +21,7 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->append(SecurityHeaders::class);
+        $middleware->web(append: [EnforceSessionLimits::class]);
         $middleware->alias([
             'admin' => EnsureUserIsAdmin::class,
             'internal' => EnsureInternalUser::class,

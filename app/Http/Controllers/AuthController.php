@@ -10,6 +10,7 @@ use App\Support\SecurityAudit;
 use App\Support\Totp;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Validation\ValidationException;
@@ -33,6 +34,13 @@ class AuthController extends Controller
 
     public function login(Request $request)
     {
+        $key = $this->failureKey($request);
+        $attempts = (int) RateLimiter::get($key);
+        $lockedUntil = (int) Cache::get('login-lock:'.$key, 0);
+        if ($lockedUntil > time()) {
+            throw ValidationException::withMessages(['email' => 'Terlalu banyak percobaan login. Silakan coba kembali nanti.']);
+        }
+
         $credentials = $request->validate([
             'email' => ['required', 'email'],
             'password' => ['required', 'string'],
@@ -55,7 +63,12 @@ class AuthController extends Controller
         }
 
         if (! $berhasil) {
-            RateLimiter::hit($this->failureKey($request), 900);
+            $attempts = RateLimiter::hit($key, 86400);
+            if ($attempts >= 5) {
+                $isAdmin = User::where('email', $credentials['email'])->value('role') === 'admin';
+                $lockSeconds = $attempts >= 10 ? 3600 : ($isAdmin ? 1800 : 900);
+                Cache::put('login-lock:'.$key, time() + $lockSeconds, $lockSeconds);
+            }
             SecurityAudit::record('login.failed', null, $request, ['email_hash' => hash('sha256', strtolower($credentials['email']))]);
             $this->ensureCaptcha($request);
             throw ValidationException::withMessages([
@@ -71,7 +84,8 @@ class AuthController extends Controller
             ]);
         }
 
-        RateLimiter::clear($this->failureKey($request));
+        RateLimiter::clear($key);
+        Cache::forget('login-lock:'.$key);
         $request->session()->forget(['login_captcha_answer', 'login_captcha_question']);
         if (config('security.mfa_enabled') && $user->hasTwoFactorAuthentication()) {
             $request->session()->put(['mfa_login_user' => $user->id, 'mfa_login_remember' => $request->boolean('remember') && ! $user->isAdmin()]);
@@ -124,6 +138,7 @@ class AuthController extends Controller
     {
 
         $request->session()->regenerate();
+        $request->session()->put('authenticated_at', time());
         Auth::user()->forceFill(['last_login_at' => now()])->save();
         SecurityAudit::record('login.succeeded', Auth::user(), $request);
         $fingerprint = hash('sha256', (string) $request->userAgent().'|'.$request->ip());

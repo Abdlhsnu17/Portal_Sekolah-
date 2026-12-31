@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>@yield('title', 'Dashboard') — Panel Admin</title>
     <meta name="theme-color" content="#111d34">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
     <link rel="icon" href="{{ asset('favicon.svg') }}" type="image/svg+xml">
     <link rel="preconnect" href="https://fonts.bunny.net" crossorigin>
     <link rel="stylesheet" href="https://fonts.bunny.net/css?family=inter:400,500,600,700|plus-jakarta-sans:600,700,800&display=swap">
@@ -39,7 +40,7 @@
     </script>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
-<body class="admin-shell min-h-screen font-sans text-slate-700 antialiased"
+<body data-session-guard="{{ auth()->check() ? 'true' : 'false' }}" data-keepalive-url="{{ route('session.keepalive') }}" data-login-url="{{ route('login') }}" class="admin-shell min-h-screen font-sans text-slate-700 antialiased"
       x-data="{ sidebar: false, sidebarCollapsed: document.documentElement.dataset.sidebar === 'collapsed' }"
       @keydown.escape.window="sidebar = false"
       @sidebar-toggled.window="sidebarCollapsed = $event.detail.collapsed">

@@ -71,6 +71,7 @@ Route::middleware('guest')->group(function () {
 });
 
 Route::post('/logout', [AuthController::class, 'logout'])->middleware('auth')->name('logout');
+Route::post('/session/keepalive', fn () => response()->noContent())->middleware(['auth', 'throttle:12,1'])->name('session.keepalive');
 Route::get('/portal-wali', [GuardianPortalController::class, 'index'])->middleware(['auth', 'aktif'])->name('guardian.index');
 Route::get('/pesan', [GuardianMessageController::class, 'index'])->middleware(['auth', 'aktif'])->name('messages.index');
 Route::post('/pesan', [GuardianMessageController::class, 'store'])->middleware(['auth', 'aktif'])->name('messages.store');

@@ -110,6 +110,51 @@ document.addEventListener('click', (event) => {
 
 Alpine.start();
 
+// Peringatkan pengguna sebelum batas diam 20 menit dan perbarui sesi saat ia
+// masih aktif, termasuk ketika sedang membaca atau mengisi formulir panjang.
+if (document.body.dataset.sessionGuard === 'true') {
+    const idleLimit = 20 * 60 * 1000;
+    const warningLead = 60 * 1000;
+    let lastActivity = Date.now();
+    let lastPing = Date.now();
+    let warningShown = false;
+    const keepAliveUrl = document.body.dataset.keepaliveUrl;
+
+    const ping = () => fetch(keepAliveUrl, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || '', 'Accept': 'application/json' },
+    }).then(() => { lastPing = Date.now(); }).catch(() => {});
+
+    const warning = document.createElement('div');
+    warning.className = 'fixed bottom-4 right-4 z-[100] hidden max-w-sm rounded-xl border border-amber-200 bg-white p-4 shadow-xl';
+    warning.setAttribute('role', 'status');
+    warning.innerHTML = '<p class="font-semibold text-slate-900">Sesi akan berakhir</p><p class="mt-1 text-sm text-slate-600">Sesi berakhir dalam 1 menit karena tidak ada aktivitas.</p><button type="button" class="mt-3 rounded-lg bg-brand-600 px-3 py-2 text-sm font-semibold text-white">Lanjutkan sesi</button>';
+    document.body.append(warning);
+    warning.querySelector('button').addEventListener('click', () => ping().then(() => {
+        lastActivity = Date.now();
+        warningShown = false;
+        warning.classList.add('hidden');
+    }));
+
+    ['pointerdown', 'keydown', 'scroll', 'touchstart'].forEach((eventName) => window.addEventListener(eventName, () => {
+        lastActivity = Date.now();
+        warningShown = false;
+        warning.classList.add('hidden');
+        if (Date.now() - lastPing > 5 * 60 * 1000) ping();
+    }, { passive: true }));
+
+    window.setInterval(() => {
+        const idleFor = Date.now() - lastActivity;
+        if (idleFor >= idleLimit) {
+            window.location.assign(document.body.dataset.loginUrl);
+        } else if (idleFor >= idleLimit - warningLead && !warningShown) {
+            warningShown = true;
+            warning.classList.remove('hidden');
+        }
+    }, 1000);
+}
+
 // Standarkan aksi baris tabel lama yang masih ditulis sebagai teks.
 // Label tetap tersedia melalui title dan aria-label agar dapat diakses pembaca layar.
 document.querySelectorAll('a, button').forEach((control) => {
