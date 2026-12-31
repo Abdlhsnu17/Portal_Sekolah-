@@ -29,13 +29,13 @@ class AuthController extends Controller
         return view('auth.login', [
             'profil' => SchoolProfile::current(),
             'captchaQuestion' => $request->session()->get('login_captcha_question'),
+            'captchaRequired' => true,
         ]);
     }
 
     public function login(Request $request)
     {
         $key = $this->failureKey($request);
-        $attempts = (int) RateLimiter::get($key);
         $lockedUntil = (int) Cache::get('login-lock:'.$key, 0);
         if ($lockedUntil > time()) {
             throw ValidationException::withMessages(['email' => 'Terlalu banyak percobaan login. Silakan coba kembali nanti.']);
@@ -46,7 +46,7 @@ class AuthController extends Controller
             'password' => ['required', 'string'],
         ]);
 
-        $request->validate(['captcha' => ['required']]);
+        $request->validate(['captcha' => ['required', 'numeric']]);
         if (! hash_equals((string) $request->session()->get('login_captcha_answer'), (string) $request->input('captcha'))) {
             $this->refreshCaptcha($request);
             throw ValidationException::withMessages(['captcha' => 'Jawaban verifikasi tidak tepat.']);
@@ -86,7 +86,7 @@ class AuthController extends Controller
 
         RateLimiter::clear($key);
         Cache::forget('login-lock:'.$key);
-        $request->session()->forget(['login_captcha_answer', 'login_captcha_question']);
+        $request->session()->forget(['login_captcha_answer', 'login_captcha_question', 'login_captcha_required']);
         if (config('security.mfa_enabled') && $user->hasTwoFactorAuthentication()) {
             $request->session()->put(['mfa_login_user' => $user->id, 'mfa_login_remember' => $request->boolean('remember') && ! $user->isAdmin()]);
 
@@ -187,6 +187,7 @@ class AuthController extends Controller
 
     private function ensureCaptcha(Request $request): void
     {
+        $request->session()->put('login_captcha_required', true);
         if (! $request->session()->has('login_captcha_answer')) {
             $this->refreshCaptcha($request);
         }

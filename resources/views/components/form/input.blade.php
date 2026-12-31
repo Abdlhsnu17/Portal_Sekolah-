@@ -4,13 +4,18 @@
     'type' => 'text',
     'value' => null,
     'required' => false,
+    'requiredIcon' => null,
     'placeholder' => null,
 ])
 
 <div {{ $attributes->only('class') }} @if ($type === 'password') x-data="{ tampilkanSandi: false }" @endif>
     <label for="{{ $name }}" class="block text-sm font-medium text-slate-700">
-        {{ $label }}
-        @if ($required)<span class="text-rose-500">*</span>@endif
+        @if ($requiredIcon)
+            <span class="inline-flex items-center gap-1 whitespace-nowrap">{{ $label }} <x-icon :name="$requiredIcon" class="size-4 text-brand-500" /></span>
+        @else
+            {{ $label }}
+            @if ($required)<span class="text-rose-500">*</span>@endif
+        @endif
     </label>
     <div @if ($type === 'password') class="relative mt-1.5" @endif>
     <input @if ($type === 'password') :type="tampilkanSandi ? 'text' : 'password'" @else type="{{ $type }}" @endif name="{{ $name }}" id="{{ $name }}"

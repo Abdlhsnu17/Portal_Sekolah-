@@ -12,27 +12,25 @@
 </head>
 <body class="min-h-screen bg-brand-50 font-sans text-slate-700 antialiased">
 
-<main class="relative flex min-h-screen items-center justify-center overflow-hidden bg-brand-950 bg-cover bg-center px-5 py-10 sm:px-10"
+<main class="relative flex min-h-screen items-center justify-center overflow-hidden bg-brand-950 bg-cover bg-center px-5 py-6 sm:px-10"
       style="background-image: linear-gradient(120deg, rgb(11 34 61 / 48%), rgb(11 34 61 / 38%)), url('{{ asset('backgraund login.jpg') }}');">
     <div class="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-transparent via-accent-400 to-transparent"></div>
-    <section class="relative w-full max-w-md rounded-3xl bg-white p-6 shadow-xl ring-1 ring-slate-200/80 sm:p-8">
+    <section class="relative w-full max-w-md rounded-3xl bg-white p-6 shadow-xl ring-1 ring-slate-200/80 sm:p-7">
         <div class="mx-auto w-full">
-            <div class="mb-7 flex items-center justify-center">
+            <div class="mb-5 flex items-center justify-center">
                 <a href="{{ route('home') }}" class="flex items-center gap-3">
                     <x-logo class="size-11" />
                     <span class="max-w-48 text-sm font-bold leading-tight text-brand-950">{{ $profil->nama }}</span>
                 </a>
             </div>
 
-            <x-alert />
-
-            <form method="POST" action="{{ route('login') }}" class="mt-2 grid grid-cols-1 gap-4" x-data="{ tampilkanSandi: false, memuat: false }" @submit="memuat = true">
+            <form method="POST" action="{{ route('login') }}" class="mt-2 grid grid-cols-1 gap-3" x-data="{ tampilkanSandi: false, memuat: false }" @submit="memuat = true">
                 @csrf
-                <x-form.input name="email" label="Email" type="email" required autofocus placeholder="nama@sekolah.test" />
+                <x-form.input name="email" label="Email" type="email" required required-icon="mail" autofocus placeholder="nama@sekolah.test" />
 
                 <div>
                     <label for="password" class="block text-sm font-semibold text-slate-700">
-                        Kata Sandi <span class="text-rose-500">*</span>
+                        <span class="inline-flex items-center gap-1 whitespace-nowrap">Kata Sandi <x-icon name="key" class="size-4 text-brand-500" /></span>
                     </label>
                     <div class="relative mt-1.5">
                         <input :type="tampilkanSandi ? 'text' : 'password'" name="password" id="password" required autocomplete="current-password"
@@ -43,12 +41,9 @@
                         </button>
                     </div>
                 </div>
-
+                @if ($captchaRequired)
                 <div>
-                    <label for="captcha" class="block text-sm font-semibold text-slate-700">
-                        Verifikasi keamanan <span class="text-rose-500">*</span>
-                    </label>
-                    <div class="mt-2 inline-flex items-center gap-2 rounded-lg border border-brand-100 bg-brand-50 px-3 py-2 text-sm font-bold" aria-label="Berapa {{ $captchaQuestion }}?">
+                    <div class="mt-1 inline-flex items-center gap-2 rounded-lg border border-brand-100 bg-brand-50 px-3 py-2 text-sm font-bold" aria-label="Berapa {{ $captchaQuestion }}?">
                         @php([$angkaPertama, $angkaKedua] = explode(' + ', $captchaQuestion))
                         <span class="text-brand-600">{{ $angkaPertama }}</span>
                         <span class="text-slate-400">+</span>
@@ -56,10 +51,11 @@
                         <span class="text-slate-400">=</span>
                         <span class="text-slate-500">?</span>
                     </div>
-                    <input type="number" name="captcha" id="captcha" required inputmode="numeric" autocomplete="off" placeholder="Masukkan jawaban"
-                           class="mt-2 w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 hover:border-slate-300 focus:border-brand-400 focus:ring-4 focus:ring-brand-100/70">
+                    <input type="number" name="captcha" id="captcha" aria-label="Jawaban verifikasi keamanan" required inputmode="numeric" autocomplete="off" placeholder="Masukkan jawaban"
+                           class="mt-1 w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 hover:border-slate-300 focus:border-brand-400 focus:ring-4 focus:ring-brand-100/70">
                     @error('captcha') <p class="mt-1 text-xs text-rose-600">{{ $message }}</p> @enderror
                 </div>
+                @endif
 
                 <label class="flex cursor-pointer items-center gap-2.5 text-sm text-slate-600">
                     <input type="checkbox" name="remember" value="1"
@@ -69,20 +65,20 @@
 
                 <button type="submit"
                         :disabled="memuat"
-                        class="group flex w-full items-center justify-center gap-2 rounded-xl bg-brand-500 px-4 py-3.5 text-sm font-semibold text-white shadow-lift transition hover:bg-brand-600 disabled:cursor-wait disabled:opacity-70">
+                        class="group flex w-full items-center justify-center gap-2 rounded-xl bg-brand-500 px-4 py-3 text-sm font-semibold text-white shadow-lift transition hover:bg-brand-600 disabled:cursor-wait disabled:opacity-70">
                     <span x-text="memuat ? 'Memproses...' : 'Masuk'"></span>
                     <x-icon name="login" class="size-4" />
                 </button>
             </form>
 
-            <div class="mt-5 text-center">
+            <div class="mt-3 text-center">
                 <a href="{{ route('home') }}"
                    class="inline-flex rounded-lg px-3 py-2 text-sm font-semibold text-brand-700 transition hover:bg-brand-50 hover:text-brand-900">
                     Kembali ke Beranda
                 </a>
             </div>
 
-            <p class="mt-6 text-center text-xs text-slate-400">
+            <p class="mt-4 text-center text-xs text-slate-400">
                 Mengalami kendala akses? Hubungi administrator sekolah.
             </p>
         </div>

@@ -38,7 +38,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->render(function (TooManyRequestsHttpException $exception, Request $request) {
             if ($request->isMethod('post') && $request->routeIs('login')) {
                 return back()->withInput($request->only('email'))->withErrors([
-                    'email' => 'Terlalu banyak percobaan login. Tunggu satu menit, lalu coba kembali.',
+                    'email' => 'Terlalu banyak permintaan login. Tunggu beberapa menit, lalu coba kembali.',
                 ])->setStatusCode(429);
             }
         });

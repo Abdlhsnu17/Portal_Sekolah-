@@ -81,8 +81,10 @@ class AppServiceProvider extends ServiceProvider
         // banyak akun harus sama tertahannya dengan menebak banyak kata sandi
         // pada satu akun.
         RateLimiter::for('login', fn (Request $request) => [
-            Limit::perMinutes(15, 5)->by(Str::lower((string) $request->input('email')).'|'.$request->ip()),
-            Limit::perMinutes(15, 20)->by((string) $request->ip()),
+            // Throttle HTTP juga menghitung CAPTCHA salah dan submit ulang; batas
+            // password salah yang sebenarnya tetap diterapkan terpisah di controller.
+            Limit::perMinutes(15, 20)->by('v2|'.Str::lower((string) $request->input('email')).'|'.$request->ip()),
+            Limit::perMinutes(15, 60)->by('v2|'.$request->ip()),
         ]);
 
         RateLimiter::for('pendaftaran', fn (Request $request) => Limit::perHour(5)->by((string) $request->ip()));

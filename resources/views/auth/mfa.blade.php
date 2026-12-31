@@ -10,7 +10,6 @@
         <x-logo class="size-12" />
         <h1 class="mt-6 text-2xl font-bold text-brand-950">Verifikasi dua faktor</h1>
         <p class="mt-2 text-sm text-slate-600">Masukkan kode 6 digit dari aplikasi autentikator atau salah satu kode pemulihan.</p>
-        <x-alert />
         <form method="POST" action="{{ route('login.mfa.verify') }}" class="mt-6 space-y-5">
             @csrf
             <x-form.input name="code" label="Kode keamanan" required autofocus autocomplete="one-time-code" placeholder="123456" />
