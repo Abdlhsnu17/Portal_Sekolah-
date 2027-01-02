@@ -15,7 +15,7 @@
 @endphp
 
 <div x-data="toastCenter(@js($toastAwal))" @toast.window="add($event.detail)"
-     class="pointer-events-none fixed inset-x-4 bottom-4 z-[100] flex flex-col-reverse items-end gap-3 sm:left-auto sm:right-5 sm:bottom-5 sm:w-[24rem]"
+     class="pointer-events-none fixed inset-x-4 bottom-4 z-100 flex flex-col-reverse items-end gap-3 sm:left-auto sm:right-5 sm:bottom-5 sm:w-[24rem]"
      role="region" aria-label="Notifikasi">
     <template x-for="toast in toasts" :key="toast.id">
         <section x-show="toast.visible"

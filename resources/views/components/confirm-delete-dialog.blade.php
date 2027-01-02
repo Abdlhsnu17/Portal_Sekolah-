@@ -19,7 +19,7 @@
         </button>
     </div>
 </dialog>
-<script>
+<script nonce="{{ request()->attributes->get('csp_nonce') }}">
     (() => {
         const dialog = document.getElementById('confirm-delete-dialog');
         if (!dialog) return;

@@ -82,7 +82,7 @@
             </form>
         </section>
     </div>
-    <script>
+    <script nonce="{{ request()->attributes->get('csp_nonce') }}">
         document.querySelectorAll('[data-download-csv]').forEach((element) => {
             element.addEventListener(element.tagName === 'FORM' ? 'submit' : 'click', async (event) => {
                 event.preventDefault();

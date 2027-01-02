@@ -128,6 +128,7 @@ Contoh minimum untuk production:
 ```env
 APP_ENV=production
 APP_DEBUG=false
+APP_URL=https://portal.sekolah.example
 SESSION_DRIVER=database
 SESSION_ENCRYPT=true
 SESSION_SECURE_COOKIE=true
@@ -135,6 +136,10 @@ SESSION_HTTP_ONLY=true
 SESSION_SAME_SITE=lax
 MFA_ENABLED=false
 ```
+
+Sebelum membuka aplikasi ke internet, pastikan TLS/HTTPS aktif di reverse proxy atau web server, `APP_KEY` sudah dibuat secara aman, kredensial database production bukan akun superuser, dan file `.env` tidak ikut dipublikasikan. Setelah mengubah environment, jalankan `php artisan config:cache` dan verifikasi halaman `/up` serta cookie sesi `Secure` dari browser. Jangan gunakan akun atau password seeder demo di production.
+
+Jadwalkan backup terenkripsi untuk database dan berkas pada `storage/app/private`, simpan salinan di lokasi terpisah dari server aplikasi, dan uji pemulihan secara berkala. Pantau log aplikasi dan web server serta siapkan prosedur untuk menindaklanjuti login gagal dan aktivitas admin.
 
 Fitur autentikasi dua faktor sudah tersedia. Aktifkan MFA pada akun yang siap menggunakan autentikator TOTP:
 

@@ -77,7 +77,7 @@
     </form>
 
     @if (! $item->exists)
-        <script>
+        <script nonce="{{ request()->attributes->get('csp_nonce') }}">
             document.addEventListener('DOMContentLoaded', () => {
                 const type = document.querySelector('[name="employment_type"]');
                 const teacherField = document.querySelector('[data-teacher-field]');
