@@ -21,7 +21,7 @@
 
                 <div>
                     <label for="gambar" class="block text-sm font-medium text-slate-700">Foto @unless($editing)<span class="text-rose-500">*</span>@endunless</label>
-                    @if ($editing)<img src="{{ asset('storage/' . $editing->path) }}" alt="{{ $editing->judul }}" class="mt-2 mb-2 h-24 w-full rounded-lg object-cover">@endif
+                    @if ($editing && \Illuminate\Support\Facades\Storage::disk('public')->exists($editing->path))<img src="{{ asset('storage/' . $editing->path) }}" alt="{{ $editing->judul }}" class="mt-2 mb-2 h-24 w-full rounded-lg object-cover">@endif
                     <input type="file" name="gambar" id="gambar" @required(! $editing) accept=".jpg,.jpeg,.png,.webp"
                            class="mt-1.5 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm file:mr-3 file:rounded-md file:border-0 file:bg-brand-50 file:px-3 file:py-1.5 file:text-sm file:font-semibold file:text-brand-800">
                     <p class="mt-1 text-xs text-slate-500">{{ $editing ? 'Pilih file hanya jika ingin mengganti foto. ' : '' }}JPG/PNG/WEBP, maksimal 2 MB.</p>
@@ -56,7 +56,11 @@
                     @forelse ($items as $foto)
                         <figure class="overflow-hidden rounded-xl border border-slate-200">
                             <div class="aspect-4/3 bg-slate-100">
-                                <img src="{{ asset('storage/' . $foto->path) }}" alt="{{ $foto->judul }}" class="size-full object-cover">
+                                @if (\Illuminate\Support\Facades\Storage::disk('public')->exists($foto->path))
+                                    <img src="{{ asset('storage/' . $foto->path) }}" alt="{{ $foto->judul }}" class="size-full object-cover">
+                                @else
+                                    <div class="grid size-full place-items-center text-slate-400"><x-icon name="photo" class="size-10" /></div>
+                                @endif
                             </div>
                             <figcaption class="p-3">
                                 <p class="truncate text-sm font-semibold text-brand-950">{{ $foto->judul }}</p>

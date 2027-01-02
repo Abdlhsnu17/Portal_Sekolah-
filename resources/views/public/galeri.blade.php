@@ -23,8 +23,12 @@
         <div class="mt-8 grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4">
             @forelse ($items as $foto)
                 <figure class="group relative aspect-4/3 overflow-hidden rounded-2xl bg-slate-100 ring-1 ring-slate-200 transition hover:ring-brand-300">
-                    <img src="{{ asset('storage/' . $foto->path) }}" alt="{{ $foto->judul }}"
-                         class="size-full object-cover transition duration-500 group-hover:scale-105">
+                    @if (\Illuminate\Support\Facades\Storage::disk('public')->exists($foto->path))
+                        <img src="{{ asset('storage/' . $foto->path) }}" alt="{{ $foto->judul }}"
+                             class="size-full object-cover transition duration-500 group-hover:scale-105">
+                    @else
+                        <div class="absolute inset-0 grid place-items-center text-slate-400"><x-icon name="photo" class="size-10" /></div>
+                    @endif
                     <div class="absolute inset-0 bg-linear-to-t from-brand-950/85 via-brand-950/10 to-transparent opacity-90 transition group-hover:opacity-100"></div>
                     <figcaption class="absolute inset-x-0 bottom-0 p-4">
                         <p class="text-sm font-semibold leading-snug text-white">{{ $foto->judul }}</p>
