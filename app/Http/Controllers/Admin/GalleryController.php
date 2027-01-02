@@ -18,7 +18,29 @@ class GalleryController extends Controller
                 ->paginate(12)
                 ->withQueryString(),
             'filterKategori' => $request->input('kategori'),
+            'editing' => $request->filled('edit') ? Gallery::findOrFail($request->integer('edit')) : null,
         ]);
+    }
+
+    public function update(Request $request, Gallery $gallery)
+    {
+        $data = $request->validate([
+            'judul' => ['required', 'string', 'max:150'],
+            'kategori' => ['required', Rule::in(Gallery::KATEGORI)],
+            'deskripsi' => ['nullable', 'string', 'max:500'],
+            'gambar' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+        ]);
+
+        if ($request->hasFile('gambar')) {
+            $path = $request->file('gambar')->store('galeri', 'public');
+            Storage::disk('public')->delete($gallery->path);
+            $data['path'] = $path;
+        }
+
+        $gallery->update($data);
+
+        return redirect()->route('admin.galleries.index', $request->only('kategori'))
+            ->with('success', 'Foto galeri diperbarui.');
     }
 
     public function store(Request $request)

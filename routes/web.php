@@ -257,6 +257,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'aktif', 'mfa', 'int
     // Galeri
     Route::get('/galeri', [Admin\GalleryController::class, 'index'])->name('galleries.index');
     Route::post('/galeri', [Admin\GalleryController::class, 'store'])->name('galleries.store');
+    Route::put('/galeri/{gallery}', [Admin\GalleryController::class, 'update'])->name('galleries.update');
     Route::delete('/galeri/{gallery}', [Admin\GalleryController::class, 'destroy'])->name('galleries.destroy');
 
     // Profil sekolah
